@@ -14,7 +14,7 @@
       base-uri 'self';
     ">
 
-  <title>MTB Oulu community daily segment inactive / active status (21 km Radius)</title>
+  <title>MTB Oulu community daily segment inactive / active status</title>
   <link rel="stylesheet" href="leaflet.css" />
   <style>
     body { margin: 0; font-family: system-ui, sans-serif; }
@@ -86,7 +86,7 @@
     <div class="legend">
       <span><span class="dot" style="background:#fc4c02;"></span>Active</span>
       <span><span class="dot" style="background:#475569;"></span>No activity</span>
-      <span><span class="dashed-dot"></span>21 km zone</span>
+      <span><span class="dashed-dot"></span>Supported area</span>
     </div>
 	<div class="info-row">
       <span>Daily segments with at least one ride - read info: </span>
@@ -122,7 +122,7 @@
       	  
     	  <li>This is a niche tool for winter ride planning after heavy snowfall. Map highlights segments which have had at least one ride during a day. Three days view is provided. When it snows constantly, map is most likely useless, but in case it snowed two days ago, but not anymore after that, you get an idea from map of yesterday/today which areas are likely rideable. Or get an idea where to have a leg day by opening snow-packed single tracks with your fatbike. In non-snowing days, it is a simple a daily coverage map of the MTB Oulu club.</li>
     	  <li>Disclaimer: Use at your own discretion! Trail activity data may be incomplete or delayed. Trail may be blocked or in poor condition even if map shows activity. Trail may also be completely rideable even if map shows no activity (as the map is populated by only a small fraction cyclists and does not account for dog walkers, snowcross and alike). It is your responsibility to go prepared for any conditions. Author is not responsible if you get yourself in harms way.</li>
-    	  <li>You can opt-in to contribute your ride data from Strava to the map. After joining, you don't need to do anything special. Ride with Strava and your segments will highlight on map. Use "Connect to Strava" button and if you are not "MTB Oulu" Strava club member, join it as well. Note that only segments within 21km from Oulu city center are accepted (see the large circle in the map).</li>
+    	  <li>You can opt-in to contribute your ride data from Strava to the map. After joining, you don't need to do anything special. Ride with Strava and your segments will highlight on map. Use "Connect to Strava" button and if you are not "MTB Oulu" Strava club member, join it as well. Note that only segments within geofence (dashed line in the map) are accepted.</li>
 	      <p>
 		  Privacy: <br>
 		  <br>
@@ -168,7 +168,7 @@
     <h3>Before connecting</h3>
     <p>
       By connecting Strava you allow future rides within
-      21 km of Oulu city center to contribute to this
+      the geofence (dashed line in the map) to contribute to this
       public trail activity map.
     </p>
     <p>
@@ -367,7 +367,7 @@
 	  const banner = document.createElement("div");
 
 	  banner.textContent =
-		"Connected! Future rides within 21 km of Oulu will update the map.";
+		"Connected! Future rides in Oulu region will update the map.";
 
 	  banner.style.cssText =
 		"position:fixed; bottom:20px; left:50%; transform:translateX(-50%); z-index:2000;" +
