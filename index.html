@@ -108,7 +108,8 @@
        z-index:3000;
      ">
       <div style="
-           max-width:420px;
+           width: calc(100% - 32px);
+		   max-width:600px;
            margin:80px auto;
            background:white;
            border-radius:12px;
@@ -125,7 +126,7 @@
 	      <p>
 		  Privacy: <br>
 		  <br>
-		  Stored data:<br>
+		  Stored personal data:<br>
 		  - Strava athlete ID<br>
 		  - OAuth access credentials<br>
 		  - OAuth refresh credentials<br>
@@ -137,16 +138,7 @@
 		  Stored data from rides:<br>
 		  - Only segment identifiers (visited segments) are read from the ride.<br>
 		  - Corresponding segment in database is then flagged as visited and highlighted on map.<br>
-		  <br>
-		  Data which is not stored:<br>
-		  - Service does not store GPS tracks of individual rides.<br>
-		  - Service does not store who visited a segment or how many cyclists visited a segment.<br>
-		  - Service does not store the time of last segment visit (only date).<br>
-		  - You may still be identified indirectly if there is low activity in a segment and the club member activities are browsed in strava app, but you are already ok with that if you share your tracks in Strava publicly.<br>
-		  <br>
-		  Data deletion:<br>
-		  - Service deletes daily segment activity status flags older than three days automatically.<br>
-		 </p>
+		  </p>
         </ul>
         <button id="closeInfoBtn"
                 class="today-btn">
@@ -164,7 +156,8 @@
        z-index:3000;
      ">
   <div style="
-       max-width:420px;
+       width: calc(100% - 32px);
+	   max-width:600px;
        margin:80px auto;
        background:white;
        border-radius:12px;
