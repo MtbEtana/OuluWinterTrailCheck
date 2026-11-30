@@ -122,7 +122,7 @@
     	  <li>This is a niche tool designed for winter ride planning after heavy snowfall. Map highlights segments which have had at least one ride during a day. Three days view is provided. When it snows constantly, map is most likely useless, but in case it snowed two days ago, but not anymore after that, you can get idea from yesterday/today maps which areas are likely rideable. Alternatively play a game of opening snow-packed single tracks with your fatbike if you are into that kind of thing. In non-snowing days, it is simply a daily coverage map of the MTB Oulu club.</li>
     	  <li>Disclaimer: Trail activity may be incomplete or delayed. Trail may be blocked or in poor condition even if map shows activity. Trail may also be completely rideable even if map shows no activity (as the map is populated by only a small fraction cyclists and does not account for dog walkers, snowcross and alike). Use at your own discretion! It is your responsibility to go prepared for any conditions. Author is not responsible if you get yourself in harms way.</li>
     	  <li>Opt-in to contribute your ride data to the map: 1. Join "MTB Oulu" Strava Club (mandatory). 2. Connect to Strava. Note that only segments within 21km from Oulu city center are accepted (see the large circle in the map).</li>
-    	  <li>Data minimization/Privacy: Individual ride tracks are not stored. Only "segment visited flag" in database is toggled to "visited" when any number of athletes visit that segment. Number of athletes visiting is not stored/displayed. Time of last segment visit is not stored/displayed, but only date. Daily segment activity flags older than three days are automatically deleted. You may still be identified indirectly if there is low activity in segment and club member activities are browsed in strava app.</li>
+    	  <li>Privacy: Individual ride tracks are not stored. Only "segment visited flag" in database is toggled to "visited" when any number of athletes visit that segment. Number of athletes visiting is not stored/displayed. Time of last segment visit is not stored/displayed, but only date. Daily segment activity flags older than three days are automatically deleted. You may still be identified indirectly if there is low activity in segment and club member activities are browsed in strava app.</li>
           <li>You can stop contributing at any time by revoking access in Strava app: Settings → My Apps → Revoke access in Strava</li>
         </ul>
         <button id="closeInfoBtn"
@@ -156,11 +156,31 @@
       public trail activity map.
     </p>
     <p>
-      <li>Privacy: Individual ride tracks are not stored. Only "segment visited flag" in database is toggled to "visited" when any number of athletes visit that segment in same day. Number of athletes visiting a segment is not stored/displayed. Time of last segment visit is not stored/displayed, but only the date. Daily segment activity status flags older than three days are automatically deleted. You may still be identified indirectly if there is low activity in a segment and the club member activities are browsed in strava app.</li>
+      Privacy: <br>
+	  <br>
+	  Stored data:<br>
+	  - Strava athlete ID<br>
+	  - OAuth access credentials<br>
+      - OAuth refresh credentials<br>
+      - Token expiry timestamp<br>
+      <br>
+	  You can stop contributing to map at any time by revoking access in Strava app: Settings → My Apps → Revoke access in Strava<br>
+	  Revoking access in Strava automatically removes above mentioned data from this service, but leaves the anonymized segment activity data for up to three days duration after which they are automatically removed.<br>
+	  <br>
+	  Stored data from rides:<br>
+	  - Only segment identifiers (visited segments) are read from the ride.<br>
+      - Corresponding segment in database is then flagged as visited and highlighted on map.<br>
+	  </br>
+	  Data which is not stored:<br>
+	  - Service does not store GPS tracks of individual rides.<br>
+	  - Service does not store who visited a segment or how many cyclists visited a segment.<br>
+	  - Service does not store the time of last segment visit (only date).<br>
+      - You may still be identified indirectly if there is low activity in a segment and the club member activities are browsed in strava app, but you are already ok with that by having sharing your rides publicly and by using this service.<br>
+	  <br>
+	  Data deletion:
+	  - Service deletes daily segment activity status flags older than three days automatically.<br>
+      
     </p>
-	<p>
-	  <li>You can stop contributing at any time by revoking access in Strava app: Settings → My Apps → Revoke access in Strava</li>
-	</p>
 	
     <div style="display:flex;gap:10px;">
       <button id="cancelConnectBtn"
