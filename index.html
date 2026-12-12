@@ -14,7 +14,7 @@
       base-uri 'self';
     ">
 
-  <title>MTB Oulu segment activity map</title>
+  <title>Oulu Trail Condition Map</title>
   <link rel="stylesheet" href="leaflet.css" />
   <style>
     body { margin: 0; font-family: system-ui, sans-serif; }
@@ -38,7 +38,7 @@
     .legend { font-size: 13px; color: #334155; display: flex; gap: 10px; align-items: center; }
     .dot { display: inline-block; width: 14px; height: 4px; border-radius: 2px; margin-right: 4px; vertical-align: middle; }
     .dashed-dot { display: inline-block; width: 14px; height: 0; border-top: 2px dashed #64748b; margin-right: 4px; vertical-align: middle; }
-    .strava-btn {
+    .upload-btn {
       background: #fc4c02; color: white; text-decoration: none;
       padding: 6px 12px; border-radius: 4px; font-weight: 600; font-size: 14px;
     }	
@@ -68,6 +68,14 @@
         width: 100%;
       }
     }
+	.upload-btn:disabled {
+	  background: #94a3b8;
+	  color: white;
+	  opacity: 0.75;
+	  cursor: not-allowed;
+	  border: none;
+	}
+	
   </style>
 </head>
 <body>
@@ -89,13 +97,19 @@
       <span><span class="dashed-dot"></span>Supported area</span>
     </div>
 	<div class="info-row">
-      <span>Daily segments with at least one ride</span>
+      <span>Site under maintenance. Trail activity information is temporarily unavailable.</span>
       <button id="infoBtn" class="info-btn">
         ℹ️
       </button>
     </div>
-    <a id="connectBtn" class="strava-btn" href="#">Connect with Strava</a>
-    <a id="joinClubBtn" class="strava-btn" href="https://www.strava.com/clubs/206974" style="display:none;background:#16a34a;">Join MTB Oulu Club</a>
+    <button
+	  type="button"
+	  id="uploadBtn"
+	  class="upload-btn"
+	  disabled
+	>
+	  New mechanism coming soon.
+	</button>
   </div>
   <div id="map"></div>
 
@@ -121,26 +135,7 @@
         <h3>About this map</h3>
 
         <ul style="padding-left:18px;">
-      	  
-    	  <li>This is a niche tool for winter ride planning after heavy snowfall. Map highlights segments which have had at least one ride during a day. Three days view is provided. When it snows constantly, map is most likely useless, but in case it snowed two days ago, but not anymore after that, you get an idea from map of yesterday/today which areas are likely rideable. Or get an idea where to have a leg day by opening snow-packed single tracks with your fatbike. In non-snowing days, it is a simple a daily coverage map of the MTB Oulu club.</li>
-    	  <li>Disclaimer: Use at your own discretion! Trail activity data may be incomplete or delayed. Trail may be blocked or in poor condition even if map shows activity. Trail may also be completely rideable even if map shows no activity (as the map is populated by only a small fraction cyclists and does not account for dog walkers, snowcross and alike). It is your responsibility to go prepared for any conditions. Author is not responsible if you get yourself in harms way.</li>
-    	  <li>You can opt-in to contribute your ride data from Strava to the map. After joining, you don't need to do anything special. Ride with Strava and your segments will highlight on map. Use "Connect to Strava" button and if you are not "MTB Oulu" Strava club member, join it as well. Note that only segments within geofence (dashed line in the map) are accepted.</li>
-	      <p>
-		  Privacy: <br>
-		  <br>
-		  Stored personal data:<br>
-		  - Strava athlete ID<br>
-		  - OAuth access credentials<br>
-		  - OAuth refresh credentials<br>
-		  - Token expiry timestamp<br>
-		  <br>
-		  You can stop contributing to map at any time by revoking access in Strava app: Settings → My Apps → Revoke access<br>
-		  Revoking access in Strava automatically removes above mentioned data from this service, but leaves the anonymized segment activity data for up to three days duration after which they are automatically removed.<br>
-		  <br>
-		  Stored data from rides:<br>
-		  - Only segment identifiers (visited segments) are read from the ride.<br>
-		  - Corresponding segment in database is then flagged as visited and highlighted on map.<br>
-		  </p>
+      	  <li> Site is under maintenance (Strava integration disabled). Initially, it will allow to mark the trail conditions to the map.</li>
         </ul>
         <button id="closeInfoBtn"
                 class="today-btn">
@@ -148,80 +143,13 @@
         </button>
       </div>
   </div>
-  
-  <div id="connectModal"
-     style="
-       display:none;
-       position:fixed;
-       inset:0;
-       background:rgba(0,0,0,0.5);
-       z-index:3000;
-     ">
-  <div style="
-           width: calc(100% - 20px);
-           max-width:600px;
-           max-height:85vh;
-           overflow-y:auto;
-           margin:20px auto;
-           background:white;
-           border-radius:12px;
-           padding:20px;
-           box-shadow:0 8px 30px rgba(0,0,0,.3);
-  ">
 
-    <h3>Before connecting</h3>
-    <p>
-      By connecting Strava you allow future rides within
-      the geofence (dashed line in the map) to contribute to this
-      public trail activity map.
-    </p>
-    <p>
-      Privacy: <br>
-	  <br>
-	  Stored data:<br>
-	  - Strava athlete ID<br>
-	  - OAuth access credentials<br>
-      - OAuth refresh credentials<br>
-      - Token expiry timestamp<br>
-      <br>
-	  You can stop contributing to map at any time by revoking access in Strava app: Settings → My Apps → Revoke access<br>
-	  Revoking access in Strava automatically removes above mentioned data from this service, but leaves the anonymized segment activity data for up to three days duration after which they are automatically removed.<br>
-	  <br>
-	  Stored data from rides:<br>
-	  - Only segment identifiers (visited segments) are read from the ride.<br>
-      - Corresponding segment in database is then flagged as visited and highlighted on map.<br>
-	  <br>
-	  Data which is not stored:<br>
-	  - Service does not store GPS tracks of individual rides.<br>
-	  - Service does not store who visited a segment or how many cyclists visited a segment.<br>
-	  - Service does not store the time of last segment visit (only date).<br>
-      - You may still be identified indirectly if there is low activity in a segment and the club member activities are browsed in strava app, but you are already ok with that if you share your tracks in Strava publicly.<br>
-	  <br>
-	  Data deletion:<br>
-	  - Service deletes daily segment activity status flags older than three days automatically.<br>
-    </p>
-	
-    <div style="display:flex;gap:10px;">
-      <button id="cancelConnectBtn"
-              class="today-btn">
-        Cancel
-      </button>
-      <button id="continueConnectBtn"
-              class="strava-btn"
-              style="border:none;">
-        Continue to Strava
-      </button>
-    </div>
-  </div>
-</div>
-  
   <script src="leaflet.js"></script>
   <script>
     const SUPABASE_URL = "https://cpbsxwryxbgfadyvplll.supabase.co"
     const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_N80QGG_HsdC2MrpxN7_-1Q_K2yFZwem";
     const OULU_CENTER = [65.0121, 25.4651];
-	const STRAVA_AUTH_URL = "https://www.strava.com/oauth/authorize?client_id=298336&response_type=code&redirect_uri=https://cpbsxwryxbgfadyvplll.supabase.co/functions/v1/strava-webhook&approval_prompt=auto&scope=read,activity:read";
-
+	
     function decodePolyline(str) {
       let index = 0, lat = 0, lng = 0, coordinates = [];
       while (index < str.length) {
@@ -362,62 +290,22 @@
       return formatLocalDate(d);
     }
 
+/*
 	const urlParams = new URLSearchParams(
 	  window.location.search
 	);
-
-	if (urlParams.get("connected") === "1") {
-
-	  const banner = document.createElement("div");
-
-	  banner.textContent =
-		"Connected! Future rides in Oulu region will update the map.";
-
-	  banner.style.cssText =
-		"position:fixed; bottom:20px; left:50%; transform:translateX(-50%); z-index:2000;" +
-		"background:#16a34a; color:white; padding:10px 18px; border-radius:8px;";
-
-	  document.body.appendChild(banner);
-
-	  setTimeout(() => banner.remove(), 6000);
-	  
-	  const cleanUrl = window.location.pathname + window.location.hash;
-	  
-	  window.history.replaceState(
-        {},
-        document.title,
-        cleanUrl
-      );
-	}
-
-	if (urlParams.get("not_member") === "1") {
-
-      // Hide connect button from non-member
-	  document.getElementById("joinClubBtn").style.display = "inline-block";
-      document.getElementById("connectBtn").style.display = "none";
-
-	  const banner = document.createElement("div");
-
-	  banner.textContent =
-		"To contribute ride data, you must first join MTB Oulu Strava Club.";
-
-	  banner.style.cssText =
-		"position:fixed; bottom:20px; left:50%; transform:translateX(-50%); z-index:2000;" +
-		"background:#dc2626; color:white; padding:10px 18px; border-radius:8px;";
-
-	  document.body.appendChild(banner);
-	}
-
+*/
     let allSegments = [];
 
     async function init() {
       try {
         setActiveButton(todayBtn);
 		
+/*
 		allSegments = await fetchSupabase(
-          "segments?select=segment_id,name,polyline"
+          "segments?select=segment_id,name,polyline" 
         );
-
+*/
         await renderDate(getDateDaysAgo(0));
 
       } catch (err) {
@@ -450,7 +338,6 @@
               weight: 5,
               opacity: 1
             });
-			  //.bindPopup(`<b>${seg.name}</b><br>Activity recorded on ${dateStr}`)
 			  const popup = document.createElement("div");
               const title = document.createElement("b");
               title.textContent = seg.name;
@@ -462,7 +349,6 @@
 			  polyline.bindPopup(popup);
               polyline.addTo(activeLayer);
           } else {
-              //.bindPopup(`<b>${seg.name}</b><br>No activity on ${dateStr}`)
 			  const polyline = L.polyline(coords, {
                 color: "#475569",
                 weight: 3,
@@ -523,37 +409,6 @@
             .style.display = "none";
         }
       });
-
-	document
-	  .getElementById("connectBtn")
-	  .addEventListener("click", (e) => {
-		e.preventDefault();
-		document.getElementById("connectModal")
-		  .style.display = "block";
-	  });
-
-	document
-	  .getElementById("cancelConnectBtn")
-	  .addEventListener("click", () => {
-		document.getElementById("connectModal")
-		  .style.display = "none";
-	  });
-
-	document
-	  .getElementById("continueConnectBtn")
-	  .addEventListener("click", () => {
-		window.location.href = STRAVA_AUTH_URL;
-	  });
-
-	document
-	  .getElementById("connectModal")
-	  .addEventListener("click", (e) => {
-		if (e.target.id === "connectModal") {
-		  document.getElementById("connectModal")
-			.style.display = "none";
-		}
-	  });
-
     init();
   </script>
 </body>
