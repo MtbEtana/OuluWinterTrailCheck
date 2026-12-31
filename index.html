@@ -1,214 +1,15 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta
-    http-equiv="Content-Security-Policy"
-    content="
-      default-src 'self';
-      script-src 'self' 'unsafe-inline';
-      style-src 'self' 'unsafe-inline';
-      connect-src 'self' https://cpbsxwryxbgfadyvplll.supabase.co;
-      img-src 'self' data: https:;
-	  object-src 'none';
-      base-uri 'self';
-    ">
-
-  <title>Oulu Trail Condition Map</title>
-  <link rel="stylesheet" href="leaflet.css" />
-  <style>
-    body { margin: 0; font-family: system-ui, sans-serif; }
-    #map { height: 100vh; width: 100vw; background: #e2e8f0; }
-    .controls {
-      position: absolute; top: 12px; left: 54px; z-index: 1000;
-      background: white; padding: 10px 14px; border-radius: 8px;
-      box-shadow: 0 2px 8px rgba(0,0,0,0.2); display: flex; gap: 10px; align-items: center;
-      flex-wrap: wrap;
-    }
-    .today-btn {
-      background: #f1f5f9; border: 1px solid #cbd5e1; color: #334155;
-      padding: 4px 8px; border-radius: 4px; font-size: 13px; cursor: pointer;
-    }
-    .today-btn:hover { background: #e2e8f0; }
-	.today-btn.active {
-      background: #fc4c02;
-      color: white;
-      border-color: #fc4c02;
-    }
-    .legend { font-size: 13px; color: #334155; display: flex; gap: 10px; align-items: center; }
-    .dot { display: inline-block; width: 14px; height: 4px; border-radius: 2px; margin-right: 4px; vertical-align: middle; }
-    .dashed-dot { display: inline-block; width: 14px; height: 0; border-top: 2px dashed #64748b; margin-right: 4px; vertical-align: middle; }
-    .upload-btn {
-      background: #fc4c02; color: white; text-decoration: none;
-      padding: 6px 12px; border-radius: 4px; font-weight: 600; font-size: 14px;
-    }	
-	.info-row {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 12px;
-      color: #64748b;
-    }
-    .info-btn {
-      border: none;
-      background: none;
-      cursor: pointer;
-      padding: 0;
-      font-size: 14px;
-    }
-	@media (max-width: 768px) {
-
-      .controls {
-        left: 8px;
-        right: 8px;
-        width: auto;
-      }
-
-      .info-row {
-        width: 100%;
-      }
-    }
-	.upload-btn:disabled {
-	  background: #94a3b8;
-	  color: white;
-	  opacity: 0.75;
-	  cursor: not-allowed;
-	  border: none;
-	}
-	
-  </style>
-</head>
-<body>
-  <div class="controls">
-    <button type="button" id="todayBtn" class="today-btn">
-      Today
-    </button>
-
-    <button type="button" id="yesterdayBtn" class="today-btn">
-      Yesterday
-    </button>
-
-    <button type="button" id="twoDaysAgoBtn" class="today-btn">
-      Two days ago
-    </button>
-    <div class="legend">
-      <span><span class="dot" style="background:#fc4c02;"></span>Active</span>
-      <span><span class="dot" style="background:#475569;"></span>No activity</span>
-      <span><span class="dashed-dot"></span>Supported area</span>
-    </div>
-	<div class="info-row">
-      <span>Site under maintenance. Trail activity information is temporarily unavailable.</span>
-      <button id="infoBtn" class="info-btn">
-        ℹ️
-      </button>
-    </div>
-  </div>
-  <div id="map"></div>
-
-  <div id="infoModal"
-     style="
-       display:none;
-       position:fixed;
-       inset:0;
-       background:rgba(0,0,0,0.5);
-       z-index:3000;
-     ">
-      <div style="
-           width: calc(100% - 20px);
-           max-width:600px;
-           max-height:85vh;
-           overflow-y:auto;
-           margin:20px auto;
-           background:white;
-           border-radius:12px;
-           padding:20px;
-           box-shadow:0 8px 30px rgba(0,0,0,.3);
-      ">
-        <h3>About this map</h3>
-
-        <ul style="padding-left:18px;">
-      	  <li> Site is under maintenance (Strava integration disabled). Initially, it will allow to mark the trail conditions to the map.</li>
-        </ul>
-        <button id="closeInfoBtn"
-                class="today-btn">
-          Close
-        </button>
-      </div>
-  </div>
-
-  <script src="leaflet.js"></script>
-  <script>
-    const SUPABASE_URL = "https://cpbsxwryxbgfadyvplll.supabase.co"
-    const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_N80QGG_HsdC2MrpxN7_-1Q_K2yFZwem";
-    const OULU_CENTER = [65.0121, 25.4651];
-	
-    function decodePolyline(str) {
-      let index = 0, lat = 0, lng = 0, coordinates = [];
-      while (index < str.length) {
-        let b, shift = 0, result = 0;
-        do { b = str.charCodeAt(index++) - 63; result |= (b & 0x1f) << shift; shift += 5; } while (b >= 0x20);
-        lat += ((result & 1) ? ~(result >> 1) : (result >> 1));
-        shift = 0; result = 0;
-        do { b = str.charCodeAt(index++) - 63; result |= (b & 0x1f) << shift; shift += 5; } while (b >= 0x20);
-        lng += ((result & 1) ? ~(result >> 1) : (result >> 1));
-        coordinates.push([lat * 1e-5, lng * 1e-5]);
-      }
-      return coordinates;
-    }
-
-    function setActiveButton(activeButton) {
-      [todayBtn, yesterdayBtn, twoDaysAgoBtn].forEach(btn => {
-        btn.classList.remove("active");
-      });
-
-      activeButton.classList.add("active");
-    }
-
-    async function fetchSupabase(path) {
-      const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
-        headers: {
-          "apikey": SUPABASE_PUBLISHABLE_KEY,
-          "Authorization": `Bearer ${SUPABASE_PUBLISHABLE_KEY}`
-        }
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      return await res.json();
-    }
-
-    const openTopoMap = L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", {
-      maxZoom: 17,
-      attribution: 'Map data: &copy; OpenStreetMap contributors, SRTM | Map style: &copy; OpenTopoMap (CC-BY-SA)'
-    });
-
-    const cyclOSM = L.tileLayer("https://{s}.tile-cyclosm.openstreetmap.fr/cyclosm/{z}/{x}/{y}.png", {
-      maxZoom: 19,
-      attribution: '&copy; OpenStreetMap contributors | Tiles style by CyclOSM'
-    });
-
-    const map = L.map("map", {
-      center: OULU_CENTER,
-      zoom: 11,
-      layers: [openTopoMap]
-    });
-
-    L.control.layers({
-      "Topo Trails (OpenTopoMap)": openTopoMap,
-      "MTB & Bike (CyclOSM)": cyclOSM
-    }).addTo(map);
-
-/*
-    // Dashed 21 km boundary circle around Oulu
-    L.circle(OULU_CENTER, {
-      radius: 21000,
-      color: "#64748b",
-      weight: 2,
-      opacity: 0.75,
-      dashArray: "6, 8",
-      fill: false,
-      interactive: false
-    }).addTo(map);
-*/
-	const MTB_OULU_AREA = [
+<!doctype html><html lang="en"><head><meta name="MSRAI_Label_c3feb43e-95d4-42a1-ae97-85d136991a95_AI_Disclosure" content="Made with AI"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MTB Oulu Trail Conditions</title><link rel="stylesheet" href="leaflet.css"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; connect-src 'self' https://cpbsxwryxbgfadyvplll.supabase.co https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; img-src 'self' data: https:; object-src 'none'; base-uri 'self'">
+<style>body{margin:0;font-family:system-ui}#map{height:100vh;width:100%}.controls{position:absolute;z-index:1000;top:10px;left:55px;right:10px;max-width:760px;background:#fff;padding:10px;border-radius:8px;box-shadow:0 2px 8px #0003;display:flex;flex-wrap:wrap;gap:8px;align-items:center}button,select{padding:8px;border-radius:5px;border:1px solid #aaa;background:white}button{cursor:pointer}button:disabled{opacity:.45;cursor:not-allowed}#notice{font-size:12px;color:#334155;width:100%}.legend{font-size:12px}.legend span{margin-right:7px}.mode{background:#d9f99d}@media(max-width:600px){.controls{left:8px;max-height:45vh;overflow:auto}}#turnstilePanel{display:none;width:100%;padding:8px 0;border-top:1px solid #ddd}#turnstilePanel.active{display:block}#turnstilePanel p{margin:0 0 8px;font-size:13px}#turnstileCancel{margin-top:6px}</style></head><body>
+<div class="controls"><strong>MTB Oulu conditions</strong><button id="mode" type="button">Enable reporting</button><label for="condition">Condition</label><select id="condition"><option value="excellent">Excellent</option><option value="rideable">Rideable</option><option value="difficult">Difficult</option><option value="impassable">Impassable</option><option value="mixed">Mixed</option></select><button id="undo" type="button" disabled>Undo last</button><button id="refresh" type="button">Refresh</button><span id="count"></span><div class="legend">🟢 Excellent · 🟡 Rideable · 🟠 Difficult · 🔴 Impassable · 🟣 Mixed · ⬜ Unknown</div><div id="notice" role="status" aria-live="polite">View mode.</div><div id="turnstilePanel" aria-label="Security verification"><p>Verify once to start reporting trail conditions.</p><div id="turnstileWidget"></div><button type="button" id="turnstileCancel">Cancel</button></div></div><div id="map"></div>
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script><script src="leaflet.js"></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script><script>
+const URL='https://cpbsxwryxbgfadyvplll.supabase.co';
+const KEY='sb_publishable_N80QGG_HsdC2MrpxN7_-1Q_K2yFZwem';
+const client=supabase.createClient(URL,KEY);
+const map=L.map('map').setView([65.0121,25.4651],11);
+const topo=L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',{maxZoom:17,attribution:'© OpenStreetMap contributors | OpenTopoMap'}).addTo(map);
+const cyclo=L.tileLayer('https://{s}.tile-cyclosm.openstreetmap.fr/cyclosm/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors | CyclOSM'});
+L.control.layers({'OpenTopoMap':topo,'CyclOSM':cyclo}).addTo(map);
+const MTB_OULU_AREA = [
 	  [65.1914387, 25.3203185],
 	  [65.1975016, 25.2676553],
 	  [65.1756995, 25.2833231],
@@ -251,157 +52,94 @@
 	  [65.1781453, 25.3560490],
 	  [65.1914387, 25.3203185]
 	];
+L.polygon(MTB_OULU_AREA,{color:'#64748b',weight:2,dashArray:'6,8',fillOpacity:.02,interactive:false}).addTo(map);
+const notice=document.getElementById('notice'),modeBtn=document.getElementById('mode'),undoBtn=document.getElementById('undo');
+const colors={excellent:'#22c55e',rideable:'#eab308',difficult:'#f97316',impassable:'#dc2626',mixed:'#a855f7'};
+const cellLayers=new Map(),cellRows=new Map();
+let reporting=false,lastCell=null,saved=0,busy=false;
+function message(text){notice.textContent=text;}
+function reportLabel(row){
+ if(!row.reported_at)return 'No report in the last 72 hours';
+ const date=new Date(row.reported_at);
+ if(Number.isNaN(date.getTime()))return 'Report time unavailable';
+ const absolute=new Intl.DateTimeFormat('en-FI',{timeZone:'Europe/Helsinki',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}).format(date);
+ const minutes=Math.max(0,Math.floor((Date.now()-date.getTime())/60000));
+ const age=minutes<1?'just now':minutes<60?`${minutes} min ago`:minutes<1440?`${Math.floor(minutes/60)} h ago`:`${Math.floor(minutes/1440)} d ago`;
+ return `Last reported: ${absolute} (${age})`;
+}
+function cellInfo(row){return `${row.condition||'Unknown'} | ${reportLabel(row)} | ${row.report_count||0} recent report(s)`;}
+function updateTooltip(id){const layer=cellLayers.get(id),row=cellRows.get(id);if(layer&&row){
+ const label=cellInfo(row);
+ if(layer.getTooltip())layer.setTooltipContent(label);else layer.bindTooltip(label,{sticky:true});
+}}
 
-	L.polygon(MTB_OULU_AREA, {
-	  color: "#64748b",
-	  weight: 2,
-	  dashArray: "6,8",
-	  fillOpacity: 0.05
-	}).addTo(map);
-
-
-
-
-    const inactiveLayer = L.layerGroup().addTo(map);
-    const activeLayer = L.layerGroup().addTo(map);
-
-    function formatLocalDate(d) {
-      const year = d.getFullYear();
-      const month = String(d.getMonth() + 1).padStart(2, "0");
-      const day = String(d.getDate()).padStart(2, "0");
-      return `${year}-${month}-${day}`;
-    }
-
-    const todayBtn = document.getElementById("todayBtn");
-    const yesterdayBtn = document.getElementById("yesterdayBtn");
-    const twoDaysAgoBtn = document.getElementById("twoDaysAgoBtn");
-
-    function getDateDaysAgo(days) {
-      const d = new Date();
-      d.setDate(d.getDate() - days);
-      return formatLocalDate(d);
-    }
-
-/*
-	const urlParams = new URLSearchParams(
-	  window.location.search
-	);
-*/
-    let allSegments = [];
-
-    async function init() {
-      try {
-        setActiveButton(todayBtn);
-		
-/*
-		allSegments = await fetchSupabase(
-          "segments?select=segment_id,name,polyline" 
-        );
-*/
-        await renderDate(getDateDaysAgo(0));
-
-      } catch (err) {
-        console.error("Supabase fetch error:", err);
-      }
-    }
-
-    async function renderDate(dateStr) {
-      inactiveLayer.clearLayers();
-      activeLayer.clearLayers();
-
-      try {
-        const activeRows = await fetchSupabase(`daily_segment_activity?select=segment_id&ride_date=eq.${dateStr}`);
-        const activeIds = new Set(activeRows.map((r) => r.segment_id));
-
-        allSegments.forEach((seg) => {
-          if (!seg.polyline) return;
-          const coords = decodePolyline(seg.polyline);
-          const isActive = activeIds.has(seg.segment_id);
-
-          if (isActive) {
-            L.polyline(coords, {
-              color: "#ffffff",
-              weight: 9,
-              opacity: 0.9
-            }).addTo(activeLayer);
-			  
-            const polyline = L.polyline(coords, {
-              color: "#fc4c02",
-              weight: 5,
-              opacity: 1
-            });
-			  const popup = document.createElement("div");
-              const title = document.createElement("b");
-              title.textContent = seg.name;
-              popup.appendChild(title);
-              popup.appendChild(document.createElement("br"));
-              popup.appendChild(
-                document.createTextNode(`Activity recorded on ${dateStr}`)
-              );
-			  polyline.bindPopup(popup);
-              polyline.addTo(activeLayer);
-          } else {
-			  const polyline = L.polyline(coords, {
-                color: "#475569",
-                weight: 3,
-                opacity: 0.6
-              });
-			  const popup = document.createElement("div");
-              const title = document.createElement("b");
-              title.textContent = seg.name;
-              popup.appendChild(title);
-              popup.appendChild(document.createElement("br"));
-              popup.appendChild(
-                document.createTextNode(`No activity on ${dateStr}`)
-              );
-			  polyline.bindPopup(popup);
-              polyline.addTo(inactiveLayer);
-          }
-        });
-      } catch (err) {
-        console.error("Render error:", err);
-      }
-    }
-
-    todayBtn.addEventListener("click", () => {
-      setActiveButton(todayBtn);
-      renderDate(getDateDaysAgo(0));
+function styleFor(condition){return {color:condition?colors[condition]:'#64748b',weight:1,fillColor:condition?colors[condition]:'#94a3b8',fillOpacity:condition?0.36:0.07};}
+function updateCell(id,condition,reportedAt=null){const layer=cellLayers.get(id),row=cellRows.get(id);if(!layer||!row)return;row.condition=condition;row.reported_at=reportedAt;if(typeof layer.setStyle==='function')layer.setStyle(styleFor(condition));updateTooltip(id);}
+const turnstilePanel=document.getElementById('turnstilePanel');
+const turnstileCancel=document.getElementById('turnstileCancel');
+const TURNSTILE_SITE_KEY='0x4AAAAAAHK_FRYWDYqcMb7j';
+let verificationPending=null;
+turnstileCancel.addEventListener('click',()=>{
+  if(verificationPending)verificationPending.reject(new Error('Verification cancelled'));
+});
+async function waitForTurnstile(){
+  for(let i=0;i<100;i++){
+    if(window.turnstile && typeof window.turnstile.render==='function')return;
+    await new Promise(resolve=>setTimeout(resolve,100));
+  }
+  throw new Error('Turnstile did not load. Check your network and Content Security Policy.');
+}
+async function ensureSession(){
+  const {data:{session},error:sessionError}=await client.auth.getSession();
+  if(sessionError)throw sessionError;
+  if(session)return;
+  if(verificationPending)return verificationPending.promise;
+  await waitForTurnstile();
+  turnstilePanel.classList.add('active');
+  message('Complete the security check to enable reporting.');
+  let widgetId=null,settled=false;
+  let resolvePending,rejectPending;
+  const promise=new Promise((resolve,reject)=>{resolvePending=resolve;rejectPending=reject;});
+  const finish=(error)=>{
+    if(settled)return;
+    settled=true;
+    turnstilePanel.classList.remove('active');
+    if(widgetId!==null){try{window.turnstile.remove(widgetId);}catch(e){console.warn('Turnstile cleanup:',e);}}
+    document.getElementById('turnstileWidget').replaceChildren();
+    verificationPending=null;
+    if(error)rejectPending(error);else resolvePending();
+  };
+  verificationPending={promise,reject:finish};
+  try{
+    widgetId=window.turnstile.render('#turnstileWidget',{
+      sitekey:TURNSTILE_SITE_KEY,
+      theme:'auto',
+      callback:async(token)=>{
+        if(settled)return;
+        try{
+          const {error}=await client.auth.signInAnonymously({options:{captchaToken:token}});
+          if(error)throw error;
+          finish(null);
+        }catch(error){finish(error);}
+      },
+      'error-callback':()=>finish(new Error('Security verification failed. Please retry.')),
+      'expired-callback':()=>{message('Verification expired. Please complete it again.');}
     });
-
-    yesterdayBtn.addEventListener("click", () => {
-      setActiveButton(yesterdayBtn);
-      renderDate(getDateDaysAgo(1));
-    });
-
-    twoDaysAgoBtn.addEventListener("click", () => {
-      setActiveButton(twoDaysAgoBtn);
-      renderDate(getDateDaysAgo(2));
-    });
-
-    document
-      .getElementById("infoBtn")
-      .addEventListener("click", () => {
-        document.getElementById("infoModal")
-          .style.display = "block";
-      });
-
-    document
-      .getElementById("closeInfoBtn")
-      .addEventListener("click", () => {
-        document.getElementById("infoModal")
-          .style.display = "none";
-      });
-
-    document
-      .getElementById("infoModal")
-      .addEventListener("click", (e) => {
-
-        if (e.target.id === "infoModal") {
-          document.getElementById("infoModal")
-            .style.display = "none";
-        }
-      });
-    init();
-  </script>
-</body>
-</html>
+    if(widgetId===undefined)finish(new Error('Could not display Turnstile.'));
+  }catch(error){finish(error);}
+  return promise;
+}
+async function loadGrid(){const {data,error}=await client.from('grid_status').select('cell_id,geometry,condition,reported_at,report_count').range(0,9999);if(error)throw error;
+for(const layer of cellLayers.values())map.removeLayer(layer);cellLayers.clear();cellRows.clear();
+for(const row of data){const layer=L.geoJSON(row.geometry,{style:styleFor(row.condition)}).addTo(map);cellLayers.set(row.cell_id,layer);cellRows.set(row.cell_id,row);layer.bindTooltip(cellInfo(row),{sticky:true});layer.on('click',()=>clicked(row.cell_id));}message(`Loaded ${data.length} grid cells`);}
+async function refreshCell(id){const {data,error}=await client.from('grid_status').select('condition,reported_at,report_count').eq('cell_id',id).single();if(error)throw error;updateCell(id,data.condition,data.reported_at);cellRows.get(id).report_count=data.report_count;updateTooltip(id);}
+async function clicked(id){const row=cellRows.get(id);if(!row)return;if(!reporting){message(cellInfo(row));const layer=cellLayers.get(id);if(layer){layer.bindPopup(cellInfo(row)).openPopup();}return;}
+if(busy)return;busy=true;const previous=row.condition;const condition=document.getElementById('condition').value;
+updateCell(id,condition,new Date().toISOString());
+try{await send(id,'set',condition);lastCell=id;undoBtn.disabled=false;saved++;document.getElementById('count').textContent=`${saved} saved`;message('Saved');await refreshCell(id);}catch(e){updateCell(id,previous);message(`Save failed: ${e.message}`);}finally{busy=false;}}
+async function send(cell_id,action,condition=null){const {data:{session}}=await client.auth.getSession();if(!session)throw Error('Anonymous session expired');const response=await fetch(`${URL}/functions/v1/trail-report`,{method:'POST',headers:{'Content-Type':'application/json','apikey':KEY,'Authorization':`Bearer ${session.access_token}`},body:JSON.stringify({cell_id,action,condition})});const body=await response.json();if(!response.ok)throw Error(body.error||`HTTP ${response.status}`);return body;}
+modeBtn.addEventListener('click',async()=>{if(!reporting){if(modeBtn.disabled)return;modeBtn.disabled=true;try{await ensureSession();}catch(e){message(`Anonymous sign-in failed: ${e.message}`);return;}finally{modeBtn.disabled=false;}}reporting=!reporting;modeBtn.textContent=reporting?'Exit reporting':'Enable reporting';modeBtn.classList.toggle('mode',reporting);message(reporting?'Choose condition and click cells.':'View mode.');});
+undoBtn.addEventListener('click',async()=>{if(lastCell===null||busy)return;busy=true;const id=lastCell;try{await send(id,'undo');await refreshCell(id);lastCell=null;undoBtn.disabled=true;message('Undone');}catch(e){message(`Undo failed: ${e.message}`);}finally{busy=false;}});
+document.getElementById('refresh').addEventListener('click',()=>loadGrid().catch(e=>message(e.message)));
+loadGrid().catch(e=>message(`Could not load grid: ${e.message}`));
+</script></body></html>
