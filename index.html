@@ -129,7 +129,11 @@ L.polygon(MTB_OULU_AREA,{color:'#64748b',weight:2,dashArray:'6,8',fillOpacity:.0
 const notice=document.getElementById('notice'),modeBtn=document.getElementById('mode'),undoBtn=document.getElementById('undo');
 const colors={excellent:'#22c55e',rideable:'#eab308',difficult:'#f97316',impassable:'#dc2626',mixed:'#a855f7'};
 const cellLayers=new Map(),cellRows=new Map();
-let reporting=false,lastCell=null,saved=0,busy=false;
+let reporting=false,lastCell=null,busy=false;
+const savedCells = new Set();
+function updateSavedCount() {
+  document.getElementById('count').textContent = `${savedCells.size} cells saved`;
+}
 function message(text){notice.textContent=text;}
 function reportLabel(row){
  if(!row.reported_at)return 'No report in the last 72 hours';
@@ -206,39 +210,44 @@ async function loadGrid(){const {data,error}=await client.from('grid_status').se
 for(const layer of cellLayers.values())map.removeLayer(layer);cellLayers.clear();cellRows.clear();
 for(const row of data){const layer=L.geoJSON(row.geometry,{style:styleFor(row.condition)}).addTo(map);cellLayers.set(row.cell_id,layer);cellRows.set(row.cell_id,row);layer.bindTooltip(cellInfo(row),{sticky:true});layer.on('click',()=>clicked(row.cell_id));}message(`Loaded ${data.length} grid cells`);}
 async function refreshCell(id){const {data,error}=await client.from('grid_status').select('condition,reported_at,report_count').eq('cell_id',id).single();if(error)throw error;updateCell(id,data.condition,data.reported_at);cellRows.get(id).report_count=data.report_count;updateTooltip(id);}
-async function clicked(id){const row=cellRows.get(id);if(!row)return;if(!reporting){message(cellInfo(row));const layer=cellLayers.get(id);if(layer){layer.bindPopup(cellInfo(row)).openPopup();}return;}
-if(busy)return;busy=true;const previous=row.condition;const condition=document.getElementById('condition').value;
-updateCell(id,condition,new Date().toISOString());
-try{await send(id,'set',condition);lastCell=id;undoBtn.disabled=false;saved++;document.getElementById('count').textContent=`${saved} saved`;message('Saved');await refreshCell(id);}catch(e){updateCell(id,previous);message(`Save failed: ${e.message}`);}finally{busy=false;}}
-// Send a single report to Supabase, without reloading the grid.
-async function send(cell_id, action, condition = null) {
-  const { data: { session }, error: sessionError } = await client.auth.getSession();
-  if (sessionError || !session) throw new Error('Anonymous session expired');
-
-  const response = await fetch(`${SUPABASE_URL}/functions/v1/trail-report`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      apikey: KEY,
-      Authorization: `Bearer ${session.access_token}`
-    },
-    body: JSON.stringify({ cell_id, action, condition })
-  });
-
-  // A proxy or a missing endpoint can return HTML rather than JSON.
-  const text = await response.text();
-  let body;
-  try {
-    body = JSON.parse(text);
-  } catch {
-    throw new Error(`Report endpoint returned HTTP ${response.status} instead of JSON`);
+async function clicked(id) {
+  const row = cellRows.get(id);
+  if (!row) return;
+  if (!reporting) {
+    message(cellInfo(row));
+    const layer = cellLayers.get(id);
+    if (layer) layer.bindPopup(cellInfo(row)).openPopup();
+    return;
   }
-  if (!response.ok) throw new Error(body.error || `HTTP ${response.status}`);
-  return body;
+  if (busy) return;
+  busy = true;
+  const previousCondition = row.condition;
+  const previousReportedAt = row.reported_at;
+  const condition = document.getElementById('condition').value;
+  updateCell(id, condition, new Date().toISOString());
+  try {
+    const result = await send(id, 'set', condition);
+    if (result.status === 'unchanged') {
+      message('Already reported: no new event saved');
+    } else {
+      savedCells.add(id);
+      updateSavedCount();
+      message('Saved');
+    }
+    lastCell = id;
+    undoBtn.disabled = false;
+    await refreshCell(id);
+  } catch (e) {
+    updateCell(id, previousCondition, previousReportedAt);
+    message(`Save failed: ${e.message}`);
+  } finally {
+    busy = false;
+  }
 }
 
+async function send(cell_id,action,condition=null){const {data:{session}}=await client.auth.getSession();if(!session)throw Error('Anonymous session expired');const response=await fetch(`${SUPABASE_URL}/functions/v1/trail-report`,{method:'POST',headers:{'Content-Type':'application/json','apikey':KEY,'Authorization':`Bearer ${session.access_token}`},body:JSON.stringify({cell_id,action,condition})});const raw=await response.text();let body;try{body=JSON.parse(raw);}catch{throw Error(`Report endpoint returned HTTP ${response.status} instead of JSON`);}if(!response.ok)throw Error(body.error||`HTTP ${response.status}`);return body;}
 modeBtn.addEventListener('click',async()=>{if(!reporting){if(modeBtn.disabled)return;modeBtn.disabled=true;try{await ensureSession();}catch(e){message(`Anonymous sign-in failed: ${e.message}`);return;}finally{modeBtn.disabled=false;}}reporting=!reporting;modeBtn.textContent=reporting?'Exit reporting':'Enable reporting';modeBtn.classList.toggle('mode',reporting);message(reporting?'Choose condition and click cells.':'View mode.');});
-undoBtn.addEventListener('click',async()=>{if(lastCell===null||busy)return;busy=true;const id=lastCell;try{await send(id,'undo');await refreshCell(id);lastCell=null;undoBtn.disabled=true;message('Undone');}catch(e){message(`Undo failed: ${e.message}`);}finally{busy=false;}});
+undoBtn.addEventListener('click',async()=>{if(lastCell===null||busy)return;busy=true;const id=lastCell;try{await send(id,'undo');await refreshCell(id);savedCells.delete(id);updateSavedCount();lastCell=null;undoBtn.disabled=true;message('Undone');}catch(e){message(`Undo failed: ${e.message}`);}finally{busy=false;}});
 document.getElementById('refresh').addEventListener('click',()=>loadGrid().catch(e=>message(e.message)));
 loadGrid().catch(e=>message(`Could not load grid: ${e.message}`));
   </script>
