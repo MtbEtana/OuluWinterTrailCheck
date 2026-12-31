@@ -50,7 +50,7 @@
    <span id="count">
    </span>
    <div class="legend">
-    🟢 Excellent · 🟡 Rideable · 🟠 Difficult · 🔴 Impassable · 🟣 Mixed · �?Unknown
+    🟢 Excellent · 🟡 Rideable · 🟠 Difficult · 🔴 Impassable · 🟣 Mixed · �?Unknown
    </div>
    <div aria-live="polite" id="notice" role="status">
     View mode.
@@ -125,7 +125,7 @@ const MTB_OULU_AREA = [
 	  [65.1781453, 25.3560490],
 	  [65.1914387, 25.3203185]
 	];
-L.polygon(MTB_OULU_AREA,{color:'#64748b',weight:2,dashArray:'6,8',fillOpacity:.02,interactive:false}).addTo(map);
+//L.polygon(MTB_OULU_AREA,{color:'#64748b',weight:2,dashArray:'6,8',fillOpacity:.02,interactive:false}).addTo(map);
 const notice=document.getElementById('notice'),modeBtn=document.getElementById('mode'),undoBtn=document.getElementById('undo');
 const colors={excellent:'#22c55e',rideable:'#eab308',difficult:'#f97316',impassable:'#dc2626',mixed:'#a855f7'};
 const cellLayers=new Map(),cellRows=new Map();
