@@ -1,47 +1,81 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
-<head>
-<meta name="MSRAI_Label_c3feb43e-95d4-42a1-ae97-85d136991a95_AI_Disclosure" content="Made with AI">
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-
-<title>MTB Oulu Trail Conditions</title>
-<link rel="stylesheet" href="leaflet.css"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; connect-src 'self' https://cpbsxwryxbgfadyvplll.supabase.co https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; img-src 'self' data: https:; object-src 'none'; base-uri 'self'">
-
-<style>body{margin:0;font-family:system-ui}#map{height:100vh;width:100%}.controls{position:absolute;z-index:1000;top:10px;left:55px;right:10px;max-width:760px;background:#fff;padding:10px;border-radius:8px;box-shadow:0 2px 8px #0003;display:flex;flex-wrap:wrap;gap:8px;align-items:center}button,select{padding:8px;border-radius:5px;border:1px solid #aaa;background:white}button{cursor:pointer}button:disabled{opacity:.45;cursor:not-allowed}#notice{font-size:12px;color:#334155;width:100%}.legend{font-size:12px}.legend span{margin-right:7px}.mode{background:#d9f99d}@media(max-width:600px){.controls{left:8px;max-height:45vh;overflow:auto}}#turnstilePanel{display:none;width:100%;padding:8px 0;border-top:1px solid #ddd}#turnstilePanel.active{display:block}#turnstilePanel p{margin:0 0 8px;font-size:13px}#turnstileCancel{margin-top:6px}</style>
-</head>
-
-<body>
-<div class="controls"><strong>MTB Oulu conditions</strong>
-    <button id="mode" type="button">Enable reporting</button>
-    <label for="condition">Condition</label>
-    <select id="condition">
-        <option value="excellent">Excellent</option>
-    	<option value="rideable">Rideable</option>
-    	<option value="difficult">Difficult</option>
-    	<option value="impassable">Impassable</option>
-    	<option value="mixed">Mixed</option></select>
-    <button id="undo" type="button" disabled>Undo last</button>
-    <button id="refresh" type="button">Refresh</button>
-    <span id="count"></span>
-    <div class="legend">🟢 Excellent · 🟡 Rideable · 🟠 Difficult · 🔴 Impassable · 🟣 Mixed · �?Unknown</div>
-    <div id="notice" role="status" aria-live="polite">View mode.</div>
-    <div id="turnstilePanel" aria-label="Security verification">
-        <p>Verify once to start reporting trail conditions.</p>
-    	<div id="turnstileWidget"></div>
-    	<button type="button" id="turnstileCancel">Cancel</button>
+ <head>
+  <meta content="Made with AI" name="MSRAI_Label_c3feb43e-95d4-42a1-ae97-85d136991a95_AI_Disclosure"/>
+  <meta charset="utf-8"/>
+  <meta content="width=device-width,initial-scale=1" name="viewport"/>
+  <title>
+   MTB Oulu Trail Conditions
+  </title>
+  <link href="leaflet.css" rel="stylesheet"/>
+  <meta content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; connect-src 'self' https://cpbsxwryxbgfadyvplll.supabase.co https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; img-src 'self' data: https:; object-src 'none'; base-uri 'self'" http-equiv="Content-Security-Policy"/>
+  <style>
+   body{margin:0;font-family:system-ui}#map{height:100vh;width:100%}.controls{position:absolute;z-index:1000;top:10px;left:55px;right:10px;max-width:760px;background:#fff;padding:10px;border-radius:8px;box-shadow:0 2px 8px #0003;display:flex;flex-wrap:wrap;gap:8px;align-items:center}button,select{padding:8px;border-radius:5px;border:1px solid #aaa;background:white}button{cursor:pointer}button:disabled{opacity:.45;cursor:not-allowed}#notice{font-size:12px;color:#334155;width:100%}.legend{font-size:12px}.legend span{margin-right:7px}.mode{background:#d9f99d}@media(max-width:600px){.controls{left:8px;max-height:45vh;overflow:auto}}#turnstilePanel{display:none;width:100%;padding:8px 0;border-top:1px solid #ddd}#turnstilePanel.active{display:block}#turnstilePanel p{margin:0 0 8px;font-size:13px}#turnstileCancel{margin-top:6px}
+  </style>
+ </head>
+ <body>
+  <div class="controls">
+   <strong>
+    MTB Oulu conditions
+   </strong>
+   <button id="mode" type="button">
+    Enable reporting
+   </button>
+   <label for="condition">
+    Condition
+   </label>
+   <select id="condition">
+    <option value="excellent">
+     Excellent
+    </option>
+    <option value="rideable">
+     Rideable
+    </option>
+    <option value="difficult">
+     Difficult
+    </option>
+    <option value="impassable">
+     Impassable
+    </option>
+    <option value="mixed">
+     Mixed
+    </option>
+   </select>
+   <button disabled="" id="undo" type="button">
+    Undo last
+   </button>
+   <button id="refresh" type="button">
+    Refresh
+   </button>
+   <span id="count">
+   </span>
+   <div class="legend">
+    🟢 Excellent · 🟡 Rideable · 🟠 Difficult · 🔴 Impassable · 🟣 Mixed · �?Unknown
+   </div>
+   <div aria-live="polite" id="notice" role="status">
+    View mode.
+   </div>
+   <div aria-label="Security verification" id="turnstilePanel">
+    <p>
+     Verify once to start reporting trail conditions.
+    </p>
+    <div id="turnstileWidget">
     </div>
-</div>
-
-<div id="map"></div>
-
-<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
-
-<script src="leaflet.js"></script>
-
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-
-<script>
-const SUPABASE_URL='https://cpbsxwryxbgfadyvplll.supabase.co';
+    <button id="turnstileCancel" type="button">
+     Cancel
+    </button>
+   </div>
+  </div>
+  <div id="map">
+  </div>
+  <script async="" defer="" src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit">
+  </script>
+  <script src="leaflet.js">
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js">
+  </script>
+  <script>
+   const SUPABASE_URL='https://cpbsxwryxbgfadyvplll.supabase.co';
 const KEY='sb_publishable_N80QGG_HsdC2MrpxN7_-1Q_K2yFZwem';
 const client=supabase.createClient(SUPABASE_URL,KEY);
 const map=L.map('map').setView([65.0121,25.4651],11);
@@ -176,9 +210,37 @@ async function clicked(id){const row=cellRows.get(id);if(!row)return;if(!reporti
 if(busy)return;busy=true;const previous=row.condition;const condition=document.getElementById('condition').value;
 updateCell(id,condition,new Date().toISOString());
 try{await send(id,'set',condition);lastCell=id;undoBtn.disabled=false;saved++;document.getElementById('count').textContent=`${saved} saved`;message('Saved');await refreshCell(id);}catch(e){updateCell(id,previous);message(`Save failed: ${e.message}`);}finally{busy=false;}}
-async function send(cell_id,action,condition=null){const {data:{session}}=await client.auth.getSession();if(!session)throw Error('Anonymous session expired');const response=await fetch(`${URL}/functions/v1/trail-report`,{method:'POST',headers:{'Content-Type':'application/json','apikey':KEY,'Authorization':`Bearer ${session.access_token}`},body:JSON.stringify({cell_id,action,condition})});const body=await response.json();if(!response.ok)throw Error(body.error||`HTTP ${response.status}`);return body;}
+// Send a single report to Supabase, without reloading the grid.
+async function send(cell_id, action, condition = null) {
+  const { data: { session }, error: sessionError } = await client.auth.getSession();
+  if (sessionError || !session) throw new Error('Anonymous session expired');
+
+  const response = await fetch(`${SUPABASE_URL}/functions/v1/trail-report`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      apikey: KEY,
+      Authorization: `Bearer ${session.access_token}`
+    },
+    body: JSON.stringify({ cell_id, action, condition })
+  });
+
+  // A proxy or a missing endpoint can return HTML rather than JSON.
+  const text = await response.text();
+  let body;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    throw new Error(`Report endpoint returned HTTP ${response.status} instead of JSON`);
+  }
+  if (!response.ok) throw new Error(body.error || `HTTP ${response.status}`);
+  return body;
+}
+
 modeBtn.addEventListener('click',async()=>{if(!reporting){if(modeBtn.disabled)return;modeBtn.disabled=true;try{await ensureSession();}catch(e){message(`Anonymous sign-in failed: ${e.message}`);return;}finally{modeBtn.disabled=false;}}reporting=!reporting;modeBtn.textContent=reporting?'Exit reporting':'Enable reporting';modeBtn.classList.toggle('mode',reporting);message(reporting?'Choose condition and click cells.':'View mode.');});
 undoBtn.addEventListener('click',async()=>{if(lastCell===null||busy)return;busy=true;const id=lastCell;try{await send(id,'undo');await refreshCell(id);lastCell=null;undoBtn.disabled=true;message('Undone');}catch(e){message(`Undo failed: ${e.message}`);}finally{busy=false;}});
 document.getElementById('refresh').addEventListener('click',()=>loadGrid().catch(e=>message(e.message)));
 loadGrid().catch(e=>message(`Could not load grid: ${e.message}`));
-</script></body></html>
+  </script>
+ </body>
+</html>
