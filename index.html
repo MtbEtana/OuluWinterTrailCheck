@@ -41,9 +41,9 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 
 <script>
-const URL='https://cpbsxwryxbgfadyvplll.supabase.co';
+const SUPABASE_URL='https://cpbsxwryxbgfadyvplll.supabase.co';
 const KEY='sb_publishable_N80QGG_HsdC2MrpxN7_-1Q_K2yFZwem';
-const client=supabase.createClient(URL,KEY);
+const client=supabase.createClient(SUPABASE_URL,KEY);
 const map=L.map('map').setView([65.0121,25.4651],11);
 const topo=L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',{maxZoom:17,attribution:'© OpenStreetMap contributors | OpenTopoMap'}).addTo(map);
 const cyclo=L.tileLayer('https://{s}.tile-cyclosm.openstreetmap.fr/cyclosm/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors | CyclOSM'});
