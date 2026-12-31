@@ -50,7 +50,7 @@
    <span id="count">
    </span>
    <div class="legend">
-    🟢 Excellent · 🟡 Rideable · 🟠 Difficult · 🔴 Impassable · 🟣 Mixed · �?Unknown
+    🟢 Excellent · 🟡 Rideable · 🟠 Difficult · 🔴 Impassable · 🟣 Mixed · �?Unknown
    </div>
    <div aria-live="polite" id="notice" role="status">
     View mode.
@@ -242,9 +242,48 @@ async function ensureSession(){
   }catch(error){finish(error);}
   return promise;
 }
-async function loadGrid(){const {data,error}=await client.from('grid_status').select('cell_id,geometry,condition,reported_at,report_count').range(0,9999);if(error)throw error;
-for(const layer of cellLayers.values())map.removeLayer(layer);cellLayers.clear();cellRows.clear();
-for(const row of data){const layer=L.geoJSON(row.geometry,{style:styleFor(row.condition)}).addTo(map);cellLayers.set(row.cell_id,layer);cellRows.set(row.cell_id,row);layer.bindTooltip(cellInfo(row),{sticky:true});layer.on('click',()=>clicked(row.cell_id));}message(`Loaded ${data.length} grid cells`);}
+
+async function loadGrid() {
+  const pageSize = 500;
+  const allRows = [];
+
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await client
+      .from('grid_status')
+      .select('cell_id,geometry,condition,reported_at,report_count')
+      .order('cell_id', { ascending: true })
+      .range(offset, offset + pageSize - 1);
+
+    if (error) throw error;
+
+    allRows.push(...data);
+
+    if (data.length < pageSize) break;
+  }
+
+  // Replace existing layers only after every page loads.
+  for (const layer of cellLayers.values()) {
+    map.removeLayer(layer);
+  }
+
+  cellLayers.clear();
+  cellRows.clear();
+
+  for (const row of allRows) {
+    const layer = L.geoJSON(row.geometry, {
+      style: styleFor(row.condition)
+    }).addTo(map);
+
+    cellLayers.set(row.cell_id, layer);
+    cellRows.set(row.cell_id, row);
+
+    layer.bindTooltip(cellInfo(row), { sticky: true });
+    layer.on('click', () => clicked(row.cell_id));
+  }
+
+  message(`Loaded ${allRows.length} grid cells`);
+}
+
 async function refreshCell(id){const {data,error}=await client.from('grid_status').select('condition,reported_at,report_count').eq('cell_id',id).single();if(error)throw error;updateCell(id,data.condition,data.reported_at);cellRows.get(id).report_count=data.report_count;updateTooltip(id);}
 async function clicked(id) {
   const row = cellRows.get(id);
