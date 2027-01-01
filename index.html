@@ -50,7 +50,7 @@
    <span id="count">
    </span>
    <div class="legend">
-    🟢 Excellent · 🟡 Rideable · 🟠 Difficult · 🔴 Impassable · 🟣 Mixed · �?Unknown
+    🟢 Excellent · 🟡 Rideable · 🟠 Difficult · 🔴 Impassable · 🟣 Mixed · �?Unknown
    </div>
    <div aria-live="polite" id="notice" role="status">
     View mode.
@@ -131,6 +131,56 @@ const colors={excellent:'#22c55e',rideable:'#eab308',difficult:'#f97316',impassa
 const cellLayers=new Map(),cellRows=new Map();
 let reporting=false,lastCell=null,busy=false;
 const savedCells = new Set();
+const historyCache = new Map();
+const historyRequests = new Map();
+const historyTtlMs = 60000;
+const historyDate = new Intl.DateTimeFormat('en-FI', {
+  timeZone: 'Europe/Helsinki', day: 'numeric', month: 'short',
+  hour: '2-digit', minute: '2-digit'
+});
+function invalidateHistory(id) { historyCache.delete(id); }
+function historyTooltip(id) {
+  const row = cellRows.get(id);
+  if (!row) return '';
+  const cached = historyCache.get(id);
+  if (!cached) return cellInfo(row) + '<br>Recent history: loading...';
+  if (cached.error) return cellInfo(row) + '<br>History unavailable';
+  if (!cached.rows.length) return cellInfo(row) + '<br>No retained reports';
+  // Values come from a fixed condition enum and formatted dates, not user HTML.
+  return cellInfo(row) + '<br><strong>Latest reports:</strong><br>' +
+    cached.rows.map(r => `${r.condition} · ${historyDate.format(new Date(r.created_at))}`).join('<br>');
+}
+async function loadHistory(id) {
+  const cached = historyCache.get(id);
+  if (cached && Date.now() - cached.at < historyTtlMs) return;
+  if (historyRequests.has(id)) return historyRequests.get(id);
+  const request = (async () => {
+    try {
+      const {data,error} = await client.from('grid_recent_five')
+        .select('condition,created_at').eq('cell_id',id)
+        .order('rank',{ascending:true}).limit(5);
+      if (error) throw error;
+      historyCache.set(id,{rows:data||[],at:Date.now()});
+    } catch(e) {
+      console.warn('Recent history unavailable',e);
+      historyCache.set(id,{error:true,at:Date.now()});
+    } finally {
+      historyRequests.delete(id);
+      const layer=cellLayers.get(id);
+      if(layer && layer.getTooltip() && layer.isTooltipOpen())
+        layer.setTooltipContent(historyTooltip(id));
+    }
+  })();
+  historyRequests.set(id,request);
+  return request;
+}
+function attachHistoryHover(layer,id) {
+  layer.on('mouseover',()=>{
+    if(layer.getTooltip()) layer.setTooltipContent(historyTooltip(id));
+    loadHistory(id);
+  });
+}
+
 function updateSavedCount() {
   document.getElementById('count').textContent = `${savedCells.size} cells saved`;
 }
@@ -207,69 +257,72 @@ async function ensureSession(){
   return promise;
 }
 async function loadGrid() {
-  const pageSize = 500;
-  const allRows = [];
-  for (let offset = 0; ; offset += pageSize) {
-    const { data, error } = await client
-      .from('grid_status')
+  const pageSize=500, rows=[];
+  for(let offset=0;;offset+=pageSize) {
+    const {data,error}=await client.from('grid_status')
       .select('cell_id,geometry,condition,reported_at,report_count')
-      .order('cell_id', { ascending: true })
-      .range(offset, offset + pageSize - 1);
-    if (error) throw error;
-    allRows.push(...data);
-    if (data.length < pageSize) break;
+      .order('cell_id',{ascending:true}).range(offset,offset+pageSize-1);
+    if(error) throw error;
+    rows.push(...data);
+    if(data.length<pageSize) break;
   }
-  for (const layer of cellLayers.values()) map.removeLayer(layer);
-  cellLayers.clear();
-  cellRows.clear();
-  for (const row of allRows) {
-    const layer = L.geoJSON(row.geometry, { style: styleFor(row.condition) }).addTo(map);
-    cellLayers.set(row.cell_id, layer);
-    cellRows.set(row.cell_id, row);
-    layer.bindTooltip(cellInfo(row), { sticky: true });
-    layer.on('click', () => clicked(row.cell_id));
+  for(const layer of cellLayers.values()) map.removeLayer(layer);
+  cellLayers.clear(); cellRows.clear(); historyCache.clear();
+  for(const row of rows) {
+    const id=row.cell_id;
+    const layer=L.geoJSON(row.geometry,{style:styleFor(row.condition)}).addTo(map);
+    cellLayers.set(id,layer); cellRows.set(id,row);
+    layer.bindTooltip(cellInfo(row),{sticky:true});
+    attachHistoryHover(layer,id);
+    layer.on('click',()=>clicked(id));
   }
-  message(`Loaded ${allRows.length} grid cells`);
+  message(`Loaded ${rows.length} grid cells`);
 }
 async function refreshCell(id){const {data,error}=await client.from('grid_status').select('condition,reported_at,report_count').eq('cell_id',id).single();if(error)throw error;updateCell(id,data.condition,data.reported_at);cellRows.get(id).report_count=data.report_count;updateTooltip(id);}
 async function clicked(id) {
-  const row = cellRows.get(id);
-  if (!row) return;
-  if (!reporting) {
+  const row=cellRows.get(id);
+  if(!row) return;
+  if(!reporting) {
     message(cellInfo(row));
-    const layer = cellLayers.get(id);
-    if (layer) layer.bindPopup(cellInfo(row)).openPopup();
+    const layer=cellLayers.get(id);
+    if(layer) layer.bindPopup(cellInfo(row)).openPopup();
     return;
   }
-  if (busy) return;
-  busy = true;
-  const previousCondition = row.condition;
-  const previousReportedAt = row.reported_at;
-  const condition = document.getElementById('condition').value;
-  updateCell(id, condition, new Date().toISOString());
+  if(busy) return;
+  busy=true;
+  const condition=document.getElementById('condition').value;
   try {
-    const result = await send(id, 'set', condition);
-    if (result.status === 'unchanged') {
-      message('Already reported: no new event saved');
+    // The backend rejects an active second report until Undo, and enforces 3 attempts.
+    const result=await send(id,'set',condition);
+    if(result.status==='unchanged') {
+      message('Already reported: no new submission');
     } else {
-      savedCells.add(id);
-      updateSavedCount();
-      message('Saved');
+      savedCells.add(id); updateSavedCount();
+      lastCell=id; undoBtn.disabled=false;
+      message('Saved. Undo this report before revising the cell (maximum 3 attempts per reporting day).');
     }
-    lastCell = id;
-    undoBtn.disabled = false;
+    invalidateHistory(id);
     await refreshCell(id);
-  } catch (e) {
-    updateCell(id, previousCondition, previousReportedAt);
+  } catch(e) {
     message(`Save failed: ${e.message}`);
-  } finally {
-    busy = false;
-  }
+  } finally { busy=false; }
 }
-
 async function send(cell_id,action,condition=null){const {data:{session}}=await client.auth.getSession();if(!session)throw Error('Anonymous session expired');const response=await fetch(`${SUPABASE_URL}/functions/v1/trail-report`,{method:'POST',headers:{'Content-Type':'application/json','apikey':KEY,'Authorization':`Bearer ${session.access_token}`},body:JSON.stringify({cell_id,action,condition})});const raw=await response.text();let body;try{body=JSON.parse(raw);}catch{throw Error(`Report endpoint returned HTTP ${response.status} instead of JSON`);}if(!response.ok)throw Error(body.error||`HTTP ${response.status}`);return body;}
-modeBtn.addEventListener('click',async()=>{if(!reporting){if(modeBtn.disabled)return;modeBtn.disabled=true;try{await ensureSession();}catch(e){message(`Anonymous sign-in failed: ${e.message}`);return;}finally{modeBtn.disabled=false;}}reporting=!reporting;modeBtn.textContent=reporting?'Exit reporting':'Enable reporting';modeBtn.classList.toggle('mode',reporting);message(reporting?'Choose condition and click cells.':'View mode.');});
-undoBtn.addEventListener('click',async()=>{if(lastCell===null||busy)return;busy=true;const id=lastCell;try{await send(id,'undo');await refreshCell(id);savedCells.delete(id);updateSavedCount();lastCell=null;undoBtn.disabled=true;message('Undone');}catch(e){message(`Undo failed: ${e.message}`);}finally{busy=false;}});
+modeBtn.addEventListener('click',async()=>{if(!reporting){if(modeBtn.disabled)return;modeBtn.disabled=true;try{await ensureSession();}catch(e){message(`Anonymous sign-in failed: ${e.message}`);return;}finally{modeBtn.disabled=false;}}reporting=!reporting;if(!reporting){lastCell=null;undoBtn.disabled=true;}modeBtn.textContent=reporting?'Exit reporting':'Enable reporting';modeBtn.classList.toggle('mode',reporting);message(reporting?'Choose condition and click cells.':'View mode.');});
+undoBtn.addEventListener('click',async()=>{
+  if(lastCell===null || busy) return;
+  busy=true;
+  const id=lastCell;
+  try {
+    await send(id,'undo');
+    invalidateHistory(id);
+    await refreshCell(id);
+    savedCells.delete(id); updateSavedCount();
+    lastCell=null; undoBtn.disabled=true;
+    message('Undone. You may submit a revision if you have attempts remaining.');
+  } catch(e) { message(`Undo failed: ${e.message}`); }
+  finally { busy=false; }
+});
 document.getElementById('refresh').addEventListener('click',()=>loadGrid().catch(e=>message(e.message)));
 loadGrid().catch(e=>message(`Could not load grid: ${e.message}`));
   </script>
