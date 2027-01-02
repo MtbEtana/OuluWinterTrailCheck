@@ -216,11 +216,33 @@ async function waitForTurnstile(){
   }
   throw new Error('Turnstile did not load. Check your network and Content Security Policy.');
 }
-async function ensureSession(){
-  const {data:{session},error:sessionError}=await client.auth.getSession();
-  if(sessionError)throw sessionError;
-  if(session)return;
-  if(verificationPending)return verificationPending.promise;
+  // Only clear a cached session for a definite Auth rejection, not a network outage.
+  function isRejectedAuth(error) {
+    return error && [401,403,404].includes(Number(error.status));
+  }
+  async function ensureSession(){
+    let session=null;
+    const result=await client.auth.getSession();
+    if(result.error) {
+      if(!isRejectedAuth(result.error)) throw result.error;
+      // A deleted account may leave a stale refresh token in browser storage.
+      const {error:signOutError}=await client.auth.signOut({scope:'local'});
+      if(signOutError && !isRejectedAuth(signOutError)) throw signOutError;
+    } else {
+      session=result.data.session;
+    }
+    if(session) {
+      // getSession alone reads cached state. Verify the account still exists.
+      let checked;
+      try { checked=await client.auth.getUser(); }
+      catch(e) { throw e; }
+      if(!checked.error && checked.data.user) return;
+      if(checked.error && !isRejectedAuth(checked.error)) throw checked.error;
+      if(!checked.error) throw new Error('Could not validate anonymous session');
+      const {error:signOutError}=await client.auth.signOut({scope:'local'});
+      if(signOutError && !isRejectedAuth(signOutError)) throw signOutError;
+    }
+if(verificationPending)return verificationPending.promise;
   await waitForTurnstile();
   turnstilePanel.classList.add('active');
   message('Complete the security check to enable reporting.');
